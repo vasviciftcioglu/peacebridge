@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PeaceBridge</title>
+<meta name="description" content="A working prototype of a writing assistant for journalists. You paste or write a news draft in Turkish, Greek or English, and it marks wording that can inflame conflict or hate, explains why and offers calmer options, without changing the text unless the journalist picks one. It also has a shared glossary of place names and contested terms in three languages. It opens on made-up sample drafts.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fffdf5,#16130b);--ink:light-dark(#211b0b,#f6efdc);--mut:light-dark(#5e5540,#bcb193);
+--sea:light-dark(#f8cd48,#4f3f0f);--onsea:light-dark(#211b0b,#fff4c7);--cu:light-dark(#a3420e,#f4a462);--cuw:light-dark(#fde4c4,#4a2b12);
+--pl:light-dark(#1d6b66,#83d3c9);--plw:light-dark(#d8eeea,#163935);--pan:light-dark(#fff5d4,#221d10);--line:light-dark(#ead9a0,#3f3721);--ok:light-dark(#2f6b3a,#8fd19c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.08;margin:0;font-weight:800}
+h1{font-size:clamp(34px,5vw,52px)}h2{font-size:clamp(24px,3vw,34px)}h3{font-size:18px;font-weight:600}
+p{margin:.4em 0}a{color:inherit}
+.band{padding:clamp(24px,4vw,52px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.top{background:var(--sea);color:var(--onsea)}
+.top .lede{font-size:clamp(17px,1.6vw,20px);max-width:40em;opacity:.95;margin-top:12px}
+.top .small{opacity:.8;font-size:14px;margin-top:10px}
+.tool{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(16px,3vw,32px);margin-top:26px}
+@media(max-width:860px){.tool{grid-template-columns:minmax(0,1fr)}}
+.desk{background:var(--bg);color:var(--ink);border-radius:14px;padding:16px;box-shadow:0 10px 30px rgba(80,60,0,.18)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.tabs button,.btn{font:inherit;font-size:15px;min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:var(--pan);color:var(--ink);cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--sea);color:var(--onsea);border-color:var(--onsea);font-weight:600}
+.btn.main{background:var(--cu);border-color:var(--cu);color:var(--bg);font-weight:600}
+.btn:disabled{opacity:.5;cursor:default}
+button:focus-visible,textarea:focus-visible,input:focus-visible,mark:focus-visible{outline:3px solid var(--pl);outline-offset:2px}
+textarea{width:100%;min-height:260px;font:16px/1.65 "Noto Sans",system-ui,sans-serif;padding:14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);resize:vertical}
+#view{min-height:260px;padding:14px;border-radius:10px;border:1px solid var(--line);line-height:1.9;white-space:pre-wrap;overflow-wrap:anywhere}
+mark{background:var(--cuw);color:inherit;border-bottom:2px solid var(--cu);padding:1px 2px;border-radius:3px;cursor:pointer}
+mark.pl{background:var(--plw);border-bottom:2px dotted var(--pl)}
+mark.on{outline:2px solid var(--cu)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.note{font-size:14px;color:var(--mut)}
+.top .note{color:var(--onsea);opacity:.8}
+.top .desk .note{color:var(--mut);opacity:1}
+.desk{border:1px solid var(--line)}
+.ex{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:14px}
+.ex button{font:inherit;font-size:14px;min-height:44px;padding:6px 12px;border-radius:99px;border:1px solid currentColor;background:transparent;color:var(--onsea);cursor:pointer}
+.ex button[aria-pressed=true]{background:var(--onsea);color:var(--sea);font-weight:600}
+.side{display:flex;flex-direction:column;gap:12px}
+.sum{display:flex;flex-wrap:wrap;gap:18px}
+.sum div{font-size:14px;opacity:.9}.sum strong{display:block;font-size:34px;line-height:1;font-weight:800}
+#cards{display:flex;flex-direction:column;gap:10px;max-height:640px;overflow:auto;padding-right:4px}
+@media(max-width:860px){#cards{max-height:none;overflow:visible;padding-right:0}}
+.card{background:var(--bg);color:var(--ink);border-radius:12px;padding:14px;border-left:5px solid var(--cu)}
+.card.pl{border-left-color:var(--pl)}
+.card.on{box-shadow:0 0 0 3px var(--cu)}
+.card .k{font-size:13px;font-weight:600;color:var(--cu)}.card.pl .k{color:var(--pl)}
+.card q{font-weight:600;quotes:"“" "”"}
+.card .gl{font-size:14px;color:var(--mut)}
+.sp{font-size:15px;background:var(--pan);border-left:3px solid var(--line);border-radius:6px;padding:6px 10px;margin:6px 0}
+.alts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.alts button{font:inherit;font-size:14px;min-height:44px;padding:6px 12px;border-radius:99px;border:1px solid var(--line);background:var(--pan);color:var(--ink);cursor:pointer;text-align:start}
+.alts button small{color:var(--mut)}
+.alts .keep{background:transparent}
+.src{font-size:12px;color:var(--mut);margin-top:6px}
+.empty{background:light-dark(rgba(255,255,255,.55),rgba(255,255,255,.08));border-radius:12px;padding:16px}
+.ask{margin-top:8px}.ask textarea{min-height:70px;font-size:15px}
+.bal{background:var(--pan);border-radius:12px;padding:14px}
+.bal h3{margin-bottom:4px}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:18px}
+@media(max-width:860px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.steps{grid-template-columns:minmax(0,1fr)}}
+.mods{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:18px}
+@media(max-width:760px){.mods{grid-template-columns:minmax(0,1fr)}}
+.mod{background:var(--pan);border-radius:12px;padding:16px;border-top:4px solid var(--line)}
+.mod.on{border-top-color:var(--ok)}
+.mod h3{margin:8px 0 6px}.mod p{margin:0}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:3px 10px;border-radius:99px;border:1px solid var(--line);color:var(--ink)}
+.mod.on .tag{border-color:var(--ok);color:var(--ok)}
+.base{margin-top:12px;background:var(--pan);border-radius:12px;padding:14px 16px;border-left:4px solid var(--sea)}
+.step{background:var(--pan);border-radius:12px;padding:16px;border-top:4px solid var(--sea)}
+.step b{color:var(--cu)}
+.gtools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0}
+.gtools input{font:inherit;font-size:16px;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:min(100%,360px)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:start;vertical-align:top;padding:10px 8px;border-bottom:1px solid var(--line)}
+th{font-size:13px;color:var(--mut);font-weight:600}
+td.t{font-weight:600;white-space:nowrap}
+.pr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:16px}
+@media(max-width:760px){.pr{grid-template-columns:minmax(0,1fr)}}
+.pr div{border-top:3px solid var(--cu);padding-top:10px}
+.cmp{margin-top:16px;display:flex;flex-direction:column;gap:8px}
+.cmp div{display:grid;grid-template-columns:minmax(120px,220px) minmax(0,1fr);gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+@media(max-width:560px){.cmp div{grid-template-columns:minmax(0,1fr);gap:2px}}
+footer{background:var(--sea);color:var(--onsea);font-size:14px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut);font-weight:400}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:no-preference){mark,.card{transition:box-shadow .2s,outline .2s}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
+
+<section class="top band">
+<div class="wrap">
+<h1>PeaceBridge</h1>
+<p class="lede">PeaceBridge Review: a second read before you publish. Write or paste a news draft in Turkish, Greek or English. PeaceBridge marks words that can inflame a conflict or spread hate, explains why, and offers calmer options. It never changes your text. You decide.</p>
+<p class="note">Early rule-based prototype, not yet tested with journalists. The sample drafts are made up. Glossary entries are drafts for discussion with journalists from both communities in Cyprus.</p>
+
+<div class="tool">
+<div class="desk">
+<div class="tabs" role="group" aria-label="Draft language">
+<button type="button" data-l="en" aria-pressed="true">English</button>
+<button type="button" data-l="tr" aria-pressed="false">Türkçe</button>
+<button type="button" data-l="el" aria-pressed="false">Ελληνικά</button>
+</div>
+<label for="txt" class="note" id="lab">Sample draft, made up. Edit it or paste your own.</label>
+<textarea id="txt" spellcheck="false"></textarea>
+<div id="view" hidden aria-describedby="lab"></div>
+<div class="row">
+<button type="button" class="btn main" id="go">Check my draft</button>
+<button type="button" class="btn" id="goai" hidden>Check with AI</button>
+<button type="button" class="btn" id="undo" hidden>Undo</button>
+<button type="button" class="btn" id="edit" hidden>Edit text</button>
+<button type="button" class="btn" id="reset">Load sample</button>
+<button type="button" class="btn" id="copy">Copy text</button>
+</div>
+<p class="note" id="msg" role="status"></p>
+</div>
+
+<div class="side">
+<div class="sum" id="sum"></div>
+<div class="ex" id="ex" role="group" aria-label="Language of explanations"><span>Explain in</span><button type="button" data-x="en" aria-pressed="true">English</button><button type="button" data-x="tr" aria-pressed="false">Türkçe</button><button type="button" data-x="el" aria-pressed="false">Ελληνικά</button></div>
+<div id="bal"></div>
+<div id="cards"><div class="empty">Press <b>Check my draft</b>. Marks appear in the text, and each one gets a card here with the reason and other options.</div></div>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap">
+<h2>Three tools, one glossary</h2>
+<p class="note">The full project builds all three tools in 12 months. This prototype shows only the first one.</p>
+<div class="mods">
+<div class="mod on"><span class="tag">In this prototype, rules only</span><h3>PeaceBridge Review</h3><p>A second read before publishing. It marks wording that can escalate conflict or spread hate, explains why and suggests accurate options. It never changes the text.</p></div>
+<div class="mod"><span class="tag">Planned, not in this prototype</span><h3>PeaceBridge Translate</h3><p>Translation between Turkish, Greek and English that keeps local names, terms and historical context, instead of picking one side's word.</p></div>
+<div class="mod"><span class="tag">Planned, not in this prototype</span><h3>PeaceBridge Connect</h3><p>A shared space where journalists from both communities ask each other questions and work together, each in their own language.</p></div>
+</div>
+<p class="base"><b>The shared glossary is the base of all three.</b> Journalists from both communities write and approve its entries together. You can search the draft version below.</p>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap">
+<h2>How it works</h2>
+<div class="steps">
+<div class="step"><b>1. Write</b><p>The journalist writes as usual, in Turkish, Greek or English, in a web editor or a browser add-on.</p></div>
+<div class="step"><b>2. Mark</b><p>Rules from peace journalism and a shared glossary mark escalating words. An open language model can find subtler framing, such as one-sided sourcing.</p></div>
+<div class="step"><b>3. Explain</b><p>Each mark says why the word matters in a divided society and offers two or three calmer, accurate options.</p></div>
+<div class="step"><b>4. Decide</b><p>The journalist keeps the word or picks an option. Unclear terms can go to a trusted colleague from the other community.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band" style="background:var(--pan)">
+<div class="wrap">
+<h2>Shared glossary</h2>
+<p class="note">Places with two or three names, and terms each community reads differently. In the full tool, journalists from both communities write and approve every entry together.</p>
+<div class="gtools"><label for="gq" class="note">Search</label><input id="gq" type="search" placeholder="Erenköy, Κόκκινα, buffer zone..."></div>
+<div class="scroll"><table class="stack" id="gt"><thead><tr><th>English</th><th>Türkçe</th><th>Ελληνικά</th><th>What to know</th></tr></thead><tbody></tbody></table></div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap">
+<h2>Rules it keeps</h2>
+<div class="pr">
+<div><h3>It never edits</h3><p>Nothing in the text changes unless the journalist picks an option. Nothing is blocked, scored or reported.</p></div>
+<div><h3>Quotes stay quotes</h3><p>It tells the journalist's own words apart from what a source said. It never suggests changing a direct quote, and its options never add people or facts that are not in the draft.</p></div>
+<div><h3>It explains</h3><p>Every mark gives the reason, so journalists learn to spot the pattern themselves over time.</p></div>
+<div><h3>Local people decide the words</h3><p>The glossary and examples come from journalists in both communities, not from a distant company.</p></div>
+<div><h3>Drafts stay private</h3><p>The rule check runs in the browser. The full tool will use open models that a newsroom can run on its own server.</p></div>
+<div><h3>Open</h3><p>Code, glossary and labelled examples will be open source, so other divided societies can adapt them.</p></div>
+<div><h3>Not only war</h3><p>The same method covers hostile language about migrants, refugees, women and minorities.</p></div>
+</div>
+<h2 style="margin-top:36px">How it differs</h2>
+<div class="cmp">
+<div><b>Toxicity filters</b><span>Score comments so platforms can delete them, and miss subtle framing. Google's Perspective API, the best known, shuts down on 31 December 2026.</span></div>
+<div><b>Translation tools</b><span>Translate words, not context. They pick one name for a place and hide what the other community calls it.</span></div>
+<div><b>PeaceBridge</b><span>Helps the journalist before publishing, explains each choice, works in Turkish and Greek, and is built with the people who use it.</span></div>
+</div>
+</div>
+</section>
+
+<footer class="band"><div class="wrap">PeaceBridge prototype by Vasvi Çiftçioğlu, for a Mozilla Foundation Fellowship 2027 Letter of Intent. Based on peace journalism research and 20+ years of bicommunal broadcasting in Cyprus. Sample texts are made up; glossary entries are drafts. © 2026 Vasvi Çiftçioğlu. Code: GNU AGPL-3.0.</div></footer>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SAMPLES={
+en:"Migrants flood the buffer zone while the Greeks across the Green Line refuse to act. Local residents say the illegals have taken over the old town. Speaking at the ceremony in Erenköy, the minister warned that the enemy is testing our patience. Police said a hysterical woman blocked the road to the crossing.",
+tr:"Kaçak göçmen akını ara bölgeyi işgal etti. Rumlar yine sorunu çözmek yerine suçu bize atıyor. Erenköy'deki törende konuşan bakan, düşmanın sabrımızı sınadığını söyledi. Bakan ayrıca GKRY'nin adımlarını eleştirdi. Dün gece yaşanan namus cinayetinde kadının, eşini kıskandırdığı için öldürüldüğü öne sürüldü.",
+el:"Κύμα λαθρομεταναστών από τα κατεχόμενα προς τη Λευκωσία. Οι Τούρκοι συνεχίζουν τις προκλήσεις, ενώ στο ψευδοκράτος ετοιμάζουν νέα εκδήλωση στα Κόκκινα. Ο υπουργός δήλωσε ότι ο εχθρός δοκιμάζει την υπομονή μας."
+};
+const CAT={dehum:'Dehumanising image',hate:'Hostile label',group:'Blaming a whole group',usthem:'Us and them',contested:'Contested term',gender:'Gender framing',emotive:'Loaded war word',place:'Place with more than one name',frame:'Framing',source:'Sourcing'};
+const A=(t,en)=>({t,en});
+const RULES=[
+// English
+{l:'en',re:/(?:migrants|refugees|asylum seekers) (?:flood|pour|swarm|stream)\p{L}*|(?:flood|wave|swarm|tide|influx)s? of (?:migrants|refugees|asylum seekers)/giu,c:'dehum',why:'Water and animal images turn people into a natural disaster. Readers stop seeing individuals and start seeing a threat.',alts:[A('More migrants are arriving in'),A('Arrivals are rising in')]},
+{l:'en',re:/\billegals?\b|illegal (?:migrants|immigrants)/giu,c:'hate',why:'A person cannot be illegal. Crossing a border without papers is an administrative breach, and this label is widely used to stir hostility.',alts:[A('irregular migrants'),A('undocumented migrants'),A('people without papers')]},
+{l:'en',re:/\bthe (?:Greeks|Turks)\b/giu,c:'group',why:'In Cyprus this blurs Greek Cypriots with Greece, or Turkish Cypriots with Turkey, and blames a whole people for the acts of a government.',alts:m=>/greek/i.test(m)?[A('Greek Cypriots')]:[A('Turkish Cypriots'),A('Turkey')]},
+{l:'en',re:/\bthe enemy\b/giu,c:'usthem',why:'"The enemy" closes the door to the other side and repeats war language. Name who did what.',alts:[A('the other side'),A('the other community')]},
+{l:'en',re:/\bour (?:patience|side|people)\b/giu,c:'usthem',why:'"Our" puts the reporter on one side of the conflict. Name the group instead.',alts:[A('the patience of Turkish Cypriots'),A('the patience of Greek Cypriots')]},
+{l:'en',re:/taken over|invaded/giu,c:'emotive',why:'Words of conquest describe people moving or living somewhere as an attack.',alts:[A('moved into'),A('are living in')]},
+{l:'en',re:/pseudo-?state/giu,c:'contested',why:'A term used by one community and read as an insult by the other. If it is a quote, keep the quote marks and say who said it.',alts:[A('the Turkish Cypriot administration'),A('authorities in the north')]},
+{l:'en',re:/occupied (?:areas|territories|north)/giu,c:'contested',why:'The legal term used by the Republic of Cyprus and the UN, read by Turkish Cypriots as denying their presence. Attribute it, or describe the place.',alts:[A('the north'),A('areas not controlled by the Republic of Cyprus')]},
+{l:'en',re:/hysterical/giu,c:'gender',why:'A word with a long history of dismissing women. Describe what she did or said.',alts:[A('visibly upset'),A('protesting')]},
+{l:'en',re:/hono(?:u)?r killing/giu,c:'gender',why:'"Honour" repeats the killer\'s excuse. Many newsrooms now say femicide, or describe the act.',alts:[A('femicide'),A('the killing of a woman by her husband')]},
+// Turkish
+{l:'tr',re:/kaçak (?:göçmen|göç)\p{L}*/giu,c:'hate',gl:'"illegal migrant"',we:'A person cannot be illegal. This label makes migrants look like criminals and feeds hostility.',why:'İnsan kaçak olamaz. Bu etiket göçmenleri suçlu gibi gösterir ve düşmanlığı besler.',alts:[A('Düzensiz göçmen','irregular migrant'),A('Belgesiz göçmen','undocumented migrant')]},
+{l:'tr',re:/akın\p{L}*|istila\p{L}*|dalga\p{L}*/giu,c:'dehum',gl:'"influx, invasion, wave"',we:'Words like influx and invasion turn people into an attack or a natural disaster.',why:'Akın ve istila kelimeleri insanları bir saldırı ya da doğal afet gibi gösterir.',alts:[A('sayısındaki artış','rise in the number'),A('gelişleri','arrivals')]},
+{l:'tr',re:/işgal (?:etti|ediyor|etmiş)|işgal\p{L}*/giu,c:'emotive',gl:'"occupation, occupied"',we:'In Cyprus, occupation is a heavy war word. Used for people entering an area, it turns movement into an attack.',why:'Kıbrıs\'ta işgal ağır bir savaş kelimesidir. İnsanların bir yere girmesini anlatmak için kullanılınca hareketi saldırıya çevirir.',alts:[A('geçti','crossed'),A('aştı','went over')]},
+{l:'tr',re:/(?<!\p{L})Rum(?:lar|ları|lara|ların|larla|lardan)(?!\p{L})/gu,c:'group',gl:'"the Greek Cypriots"',we:'It blames a whole community as if it spoke with one voice. Name who did what.',why:'Bütün bir toplumu tek bir ağızdan konuşuyormuş gibi suçlar. Kimin ne yaptığını adıyla yazın.',alts:m=>{const x=m.slice(3),T={lar:'tarafı',ları:'tarafını',lara:'tarafına',ların:'tarafının',larla:'tarafıyla',lardan:'tarafından'};return[A('Kıbrıslı Rum'+x,'Greek Cypriots'),A('Rum '+T[x],'the Greek Cypriot side')]}},
+{l:'tr',re:/düşman\p{L}*/giu,c:'usthem',gl:'"the enemy"',we:'"The enemy" closes the door to dialogue and repeats war language. Name who did what.',why:'Düşman kelimesi diyalog kapısını kapatır ve savaş dilini tekrarlar. Kimin ne yaptığını yazın.',alts:m=>{let x=m.slice(6).replace(/^d/,'t');return[A('karşı taraf'+x,'the other side')]}},
+{l:'tr',re:/sabrımız\p{L}*/giu,c:'usthem',gl:'"our patience, blames us"',we:'"Our" and "us" put the journalist on one side of the conflict. Name the group instead.',why:'"Biz" gazeteciyi çatışmanın bir tarafına yerleştirir. Grubu adıyla anın.',alts:[A('Kıbrıslı Türklerin sabrını','the patience of Turkish Cypriots')]},
+{l:'tr',re:/(?<!\p{L})GKRY\p{L}*|Güney Kıbrıs Rum Yönetimi\p{L}*|sözde devlet\p{L}*/gu,c:'contested',gl:'"Greek Cypriot Administration of South Cyprus"',we:'Official Turkish usage. Greek Cypriots and international bodies read it as a denial. If it is a quote, say who said it.',why:'Resmî Türk kullanımıdır; Kıbrıslı Rumlar ve uluslararası kurumlar bunu inkâr olarak okur. Alıntıysa kimin söylediğini belirtin.',alts:[A('Kıbrıs Cumhuriyeti','the Republic of Cyprus'),A('Rum yönetimi','the Greek Cypriot administration')]},
+{l:'tr',re:/namus cinayet\p{L}*/giu,c:'gender',gl:'"honour killing"',we:'"Honour" repeats the killer\'s excuse. Say femicide.',why:'"Namus" katilin bahanesini tekrarlar. Kadın cinayeti deyin.',alts:[A('kadın cinayetinde','in the femicide'),A('kadının eşi tarafından öldürüldüğü olayda','in the killing of a woman by her husband')]},
+{l:'tr',re:/kıskandır\p{L}*/giu,c:'gender',gl:'"made him jealous"',we:'It explains the killing by the woman\'s behaviour and blames the victim. Say who made the claim, or cut it.',why:'Cinayeti kadının davranışıyla açıklar ve suçu kurbana yükler. İddiayı kimin öne sürdüğünü yazın ya da cümleyi çıkarın.',alts:[]},
+{l:'tr',re:/bize atıyor/giu,c:'usthem',gl:'"blames us"',we:'"Us" puts the journalist on one side of the conflict. Name the group instead.',why:'"Biz" gazeteciyi çatışmanın bir tarafına yerleştirir. Grubu adıyla anın.',alts:[A('Kıbrıslı Türk tarafına atıyor','blames the Turkish Cypriot side')]},
+// Greek
+{l:'el',re:/λαθρομετανά?[αά]στ\p{L}*/giu,c:'hate',gl:'"illegal immigrants"',we:'A person cannot be illegal. The term presents migrants as criminals.',why:'Ένας άνθρωπος δεν είναι παράνομος. Ο όρος παρουσιάζει τους μετανάστες ως εγκληματίες.',alts:[A('μεταναστών χωρίς έγγραφα','undocumented migrants'),A('παράτυπων μεταναστών','irregular migrants')]},
+{l:'el',re:/κύμα\p{L}*|ορδ(?:ή|ές|ών)/giu,c:'dehum',gl:'"wave, hordes"',we:'The image of a wave turns people into a natural disaster.',why:'Η εικόνα του κύματος κάνει τους ανθρώπους φυσική καταστροφή.',alts:[A('Αύξηση αφίξεων','rise in arrivals'),A('Περισσότερες αφίξεις','more arrivals')]},
+{l:'el',re:/κατεχόμεν\p{L}*/giu,c:'contested',gl:'"the occupied areas"',we:'The official term of the Republic of Cyprus, which Turkish Cypriots read as denying their presence. Attribute it, or describe the place.',why:'Επίσημος όρος της Κυπριακής Δημοκρατίας, που οι Τουρκοκύπριοι διαβάζουν ως άρνηση της παρουσίας τους. Αποδώστε τον ή περιγράψτε τον τόπο.',alts:[A('βόρεια','the north')]},
+{l:'el',re:/ψευδοκράτο\p{L}*/giu,c:'contested',gl:'"the pseudo-state"',we:'A term one community uses and the other reads as an insult. If it is a quote, keep the quote marks and say who said it.',why:'Όρος που η μία κοινότητα χρησιμοποιεί και η άλλη διαβάζει ως προσβολή. Αν είναι δήλωση, κρατήστε τα εισαγωγικά.',alts:[A('βόρειο τμήμα','the northern part'),A('Βορρά','the north')]},
+{l:'el',re:/(?<!\p{L})(?:[Οο]ι|[Ττ]ους|[Ττ]ων) Τούρκ(?:οι|ους|ων)(?!\p{L})/gu,c:'group',gl:'"the Turks"',we:'It blurs Turkish Cypriots with Turkey and blames a whole people for the acts of a government.',why:'Μπερδεύει τους Τουρκοκύπριους με την Τουρκία και κατηγορεί έναν ολόκληρο λαό για πράξεις μιας κυβέρνησης.',alts:m=>{const a=m.split(' ')[0],v={οι:'οι Τουρκοκύπριοι',τους:'τους Τουρκοκύπριους',των:'των Τουρκοκυπρίων'}[a.toLowerCase()];return[A(a[0]===a[0].toLowerCase()?v:v[0].toUpperCase()+v.slice(1),'Turkish Cypriots')]}},
+{l:'el',re:/προκλήσ\p{L}*/giu,c:'emotive',gl:'"provocations"',we:'A word that gives a verdict instead of a fact. Describe what happened.',why:'Λέξη που δίνει ετυμηγορία αντί για γεγονός. Περιγράψτε τι έγινε.',alts:[A('ενέργειές τους','their actions')]},
+{l:'el',re:/ο εχθρός|εχθρ\p{L}*/giu,c:'usthem',gl:'"the enemy"',we:'"The enemy" closes the door to dialogue and repeats war language. Name who did what.',why:'Η λέξη «εχθρός» κλείνει την πόρτα στον διάλογο. Ονομάστε ποιος έκανε τι.',alts:[A('η άλλη πλευρά','the other side')]},
+{l:'el',re:/υπομονή μας/giu,c:'usthem',gl:'"our patience"',we:'"Our" puts the journalist on one side of the conflict. Name the group instead.',why:'Το «μας» βάζει τον δημοσιογράφο στη μία πλευρά.',alts:[A('υπομονή των Ελληνοκυπρίων','the patience of Greek Cypriots')]}
+];
+const GL=[
+{en:'Kokkina',tr:'Erenköy',el:'Κόκκινα',k:'place',note:'Village in the northwest, scene of fighting in 1964. Turkish Cypriots hold commemorations at Erenköy. Give both names on first mention.',re:/Erenköy\p{L}*|Κόκκινα|Kokkina/giu},
+{en:'Nicosia',tr:'Lefkoşa',el:'Λευκωσία',k:'place',note:'The divided capital. Each community uses its own name; English uses Nicosia.',re:/Lefkoşa\p{L}*|Λευκωσία|Nicosia/giu},
+{en:'Famagusta',tr:'Gazimağusa / Mağusa',el:'Αμμόχωστος',k:'place',note:'Three names in use. The Turkish name is often shortened to Mağusa.',re:/Gazimağusa\p{L}*|Mağusa\p{L}*|Αμμόχωστο\p{L}*|Famagusta/giu},
+{en:'Kyrenia',tr:'Girne',el:'Κερύνεια',k:'place',note:'Town on the north coast.',re:/Girne\p{L}*|Κερύνεια|Kyrenia/giu},
+{en:'Morphou',tr:'Güzelyurt',el:'Μόρφου',k:'place',note:'Town in the northwest. The names are unrelated, so readers of one language may not know the other.',re:/Güzelyurt\p{L}*|Μόρφου|Morphou/giu},
+{en:'Buffer zone / Green Line',tr:'Ara bölge / Yeşil Hat',el:'Νεκρή ζώνη / Πράσινη Γραμμή',k:'place',note:'The UN-controlled area between the two sides. "Νεκρή ζώνη" literally means "dead zone".',re:/buffer zone|Green Line|ara bölge\p{L}*|Yeşil Hat\p{L}*|Νεκρή ζώνη|Πράσινη Γραμμή/giu},
+{en:'The events of 1974',tr:'1974 Barış Harekâtı',el:'Εισβολή του 1974',k:'term',note:'Turkish Cypriots call it the Peace Operation, Greek Cypriots the invasion. Attribute each term to the people who use it.'},
+{en:'Republic of Cyprus',tr:'Kıbrıs Cumhuriyeti / GKRY',el:'Κυπριακή Δημοκρατία',k:'term',note:'Official Turkish usage says GKRY. International bodies say Republic of Cyprus.'},
+{en:'Turkish Cypriot administration / the north',tr:'KKTC',el:'Κατεχόμενα / ψευδοκράτος',k:'term',note:'Each side uses names the other rejects. Many international media say "the north" or "the Turkish Cypriot administration".'},
+{en:'Greek Cypriots / Greeks',tr:'Rumlar / Yunanlılar',el:'Ελληνοκύπριοι / Έλληνες',k:'term',note:'In Turkish, "Rum" means Greek Cypriots and "Yunanlı" means people from Greece. Translating "Rum" as "Greek" loses this.'},
+{en:'Turkish Cypriots / Turks',tr:'Kıbrıslı Türkler / Türkler',el:'Τουρκοκύπριοι / Τούρκοι',k:'term',note:'In Greek, "Τούρκοι" for Turkish Cypriots blurs them with Turkey. Use "Τουρκοκύπριοι".'},
+{en:'Missing persons',tr:'Kayıp şahıslar',el:'Αγνοούμενοι',k:'term',note:'Both communities have missing persons. The bicommunal Committee on Missing Persons works on all cases.'}
+];
+
+const XL=[["Su ve hayvan imgeleri insanları doğal afete çevirir. Okur bireyleri değil, bir tehdidi görmeye başlar.", "Οι εικόνες νερού και ζώων κάνουν τους ανθρώπους φυσική καταστροφή. Ο αναγνώστης παύει να βλέπει άτομα και βλέπει απειλή."], ["İnsan yasadışı olamaz. Belgesiz sınır geçmek idari bir ihlaldir; bu etiket ise düşmanlığı körüklemek için sık kullanılır.", "Ένας άνθρωπος δεν είναι παράνομος. Η είσοδος χωρίς έγγραφα είναι διοικητική παράβαση, και η ετικέτα αυτή χρησιμοποιείται συχνά για να υποδαυλίσει εχθρότητα."], ["Kıbrıs'ta bu, Kıbrıslı Rumları Yunanistan'la ya da Kıbrıslı Türkleri Türkiye'yle karıştırır ve bir hükümetin yaptığı için bütün bir halkı suçlar.", "Στην Κύπρο μπερδεύει τους Ελληνοκύπριους με την Ελλάδα ή τους Τουρκοκύπριους με την Τουρκία και κατηγορεί έναν ολόκληρο λαό για πράξεις μιας κυβέρνησης."], ["\"Düşman\" kelimesi karşı tarafa kapıyı kapatır ve savaş dilini tekrarlar. Kimin ne yaptığını yazın.", "Η λέξη «εχθρός» κλείνει την πόρτα στην άλλη πλευρά και επαναλαμβάνει γλώσσα πολέμου. Ονομάστε ποιος έκανε τι."], ["\"Bizim\" gazeteciyi çatışmanın bir tarafına yerleştirir. Grubu adıyla anın.", "Το «μας» βάζει τον δημοσιογράφο στη μία πλευρά της σύγκρουσης. Ονομάστε την ομάδα."], ["Fetih kelimeleri, insanların bir yere taşınmasını ya da orada yaşamasını saldırı gibi anlatır.", "Λέξεις κατάκτησης παρουσιάζουν τη μετακίνηση ή τη διαμονή ανθρώπων ως επίθεση."], ["Bir toplumun kullandığı, diğerinin hakaret olarak okuduğu bir terim. Alıntıysa tırnağı koruyun ve kimin söylediğini belirtin.", "Όρος που χρησιμοποιεί η μία κοινότητα και η άλλη διαβάζει ως προσβολή. Αν είναι δήλωση, κρατήστε τα εισαγωγικά και πείτε ποιος το είπε."], ["Kıbrıs Cumhuriyeti ve BM'nin kullandığı hukuki terim; Kıbrıslı Türkler bunu varlıklarının inkârı olarak okur. Kime ait olduğunu belirtin ya da yeri tarif edin.", "Νομικός όρος της Κυπριακής Δημοκρατίας και του ΟΗΕ, που οι Τουρκοκύπριοι διαβάζουν ως άρνηση της παρουσίας τους. Αποδώστε τον ή περιγράψτε τον τόπο."], ["Kadınları küçümsemek için uzun süredir kullanılan bir kelime. Kadının ne yaptığını ya da ne söylediğini yazın.", "Λέξη με μακρά ιστορία υποτίμησης των γυναικών. Περιγράψτε τι έκανε ή τι είπε."], ["\"Namus\" katilin bahanesini tekrarlar. Birçok haber merkezi artık kadın cinayeti diyor ya da olayı anlatıyor.", "Η «τιμή» επαναλαμβάνει τη δικαιολογία του δράστη. Πολλά μέσα λένε πλέον γυναικοκτονία ή περιγράφουν την πράξη."], [null, "Ένας άνθρωπος δεν είναι «λαθραίος». Η ετικέτα παρουσιάζει τους μετανάστες ως εγκληματίες και τροφοδοτεί την εχθρότητα."], [null, "Λέξεις όπως «εισροή» και «εισβολή» κάνουν τους ανθρώπους επίθεση ή φυσική καταστροφή."], [null, "Στην Κύπρο η «κατοχή» είναι βαριά λέξη πολέμου. Όταν περιγράφει ανθρώπους που μπαίνουν σε μια περιοχή, κάνει τη μετακίνηση επίθεση."], [null, "Κατηγορεί μια ολόκληρη κοινότητα σαν να μιλά με μία φωνή. Ονομάστε ποιος έκανε τι."], [null, "Η λέξη «εχθρός» κλείνει την πόρτα στον διάλογο και επαναλαμβάνει γλώσσα πολέμου. Ονομάστε ποιος έκανε τι."], [null, "Το «εμείς» βάζει τον δημοσιογράφο στη μία πλευρά της σύγκρουσης. Ονομάστε την ομάδα."], [null, "Επίσημη τουρκική ορολογία. Οι Ελληνοκύπριοι και οι διεθνείς οργανισμοί τη διαβάζουν ως άρνηση. Αν είναι δήλωση, πείτε ποιος το είπε."], [null, "Η «τιμή» επαναλαμβάνει τη δικαιολογία του δράστη. Πείτε γυναικοκτονία."], [null, "Εξηγεί τον φόνο με τη συμπεριφορά της γυναίκας και ρίχνει την ευθύνη στο θύμα. Πείτε ποιος το ισχυρίζεται ή αφαιρέστε το."], [null, "Το «εμείς» βάζει τον δημοσιογράφο στη μία πλευρά της σύγκρουσης. Ονομάστε την ομάδα."], ["İnsan yasadışı olamaz. Bu terim göçmenleri suçlu gibi gösterir.", null], ["Dalga imgesi insanları doğal afete çevirir.", null], ["Kıbrıs Cumhuriyeti'nin resmî terimi; Kıbrıslı Türkler bunu varlıklarının inkârı olarak okur. Kime ait olduğunu belirtin ya da yeri tarif edin.", null], ["Bir toplumun kullandığı, diğerinin hakaret olarak okuduğu bir terim. Alıntıysa tırnağı koruyun ve kimin söylediğini belirtin.", null], ["Kıbrıslı Türkleri Türkiye'yle karıştırır ve bir hükümetin yaptığı için bütün bir halkı suçlar.", null], ["Olgu yerine hüküm veren bir kelime. Ne olduğunu anlatın.", null], ["\"Düşman\" kelimesi diyalog kapısını kapatır ve savaş dilini tekrarlar. Kimin ne yaptığını yazın.", null], ["\"Bizim\" gazeteciyi bir tarafa yerleştirir. Grubu adıyla anın.", null]];
+const GX=[["Kuzeybatıda, 1964'te çatışmalara sahne olan köy. Kıbrıslı Türkler Erenköy'de anma törenleri yapar. İlk geçişte iki adı da verin.", "Χωριό στα βορειοδυτικά, όπου έγιναν μάχες το 1964. Οι Τουρκοκύπριοι κάνουν εκεί εκδηλώσεις μνήμης. Δώστε και τα δύο ονόματα στην πρώτη αναφορά."], ["Bölünmüş başkent. Her toplum kendi adını kullanır; İngilizcede Nicosia denir.", "Η διαιρεμένη πρωτεύουσα. Κάθε κοινότητα χρησιμοποιεί το δικό της όνομα· στα αγγλικά λέγεται Nicosia."], ["Üç ad kullanılıyor. Türkçe ad çoğu zaman Mağusa diye kısaltılır.", "Χρησιμοποιούνται τρία ονόματα. Το τουρκικό συχνά συντομεύεται σε Mağusa."], ["Kuzey kıyısında bir kasaba.", "Πόλη στη βόρεια ακτή."], ["Kuzeybatıda bir kasaba. Adlar birbirine benzemez, bu yüzden bir dilin okuru diğer adı bilmeyebilir.", "Πόλη στα βορειοδυτικά. Τα ονόματα δεν μοιάζουν, οπότε ο αναγνώστης της μιας γλώσσας μπορεί να μην ξέρει το άλλο."], ["İki taraf arasındaki, BM denetimindeki alan. Rumca \"Νεκρή ζώνη\" ifadesi \"ölü bölge\" anlamına gelir.", "Η ζώνη υπό τον έλεγχο του ΟΗΕ ανάμεσα στις δύο πλευρές. Στα τουρκικά λέγεται «ara bölge», δηλαδή «ενδιάμεση ζώνη»."], ["Kıbrıslı Türkler Barış Harekâtı, Kıbrıslı Rumlar istila (εισβολή) der. Her terimi kullananlara atfedin.", "Οι Τουρκοκύπριοι τη λένε Ειρηνευτική Επιχείρηση, οι Ελληνοκύπριοι εισβολή. Αποδώστε κάθε όρο σε όσους τον χρησιμοποιούν."], ["Resmî Türk kullanımında GKRY denir. Uluslararası kurumlar Kıbrıs Cumhuriyeti der.", "Η επίσημη τουρκική ορολογία λέει GKRY. Οι διεθνείς οργανισμοί λένε Κυπριακή Δημοκρατία."], ["Her taraf, diğerinin reddettiği adlar kullanır. Birçok uluslararası medya \"kuzey\" ya da \"Kıbrıslı Türk yönetimi\" der.", "Κάθε πλευρά χρησιμοποιεί ονόματα που η άλλη απορρίπτει. Πολλά διεθνή μέσα λένε «ο βορράς» ή «η τουρκοκυπριακή διοίκηση»."], ["Türkçede \"Rum\" Kıbrıslı Rumlar, \"Yunanlı\" Yunanistanlılar demektir. \"Rum\" kelimesini \"Greek\" diye çevirmek bu farkı kaybettirir.", "Στα τουρκικά «Rum» σημαίνει Ελληνοκύπριοι και «Yunanlı» Έλληνες της Ελλάδας. Αν το «Rum» μεταφραστεί «Έλληνες», η διάκριση χάνεται."], ["Rumcada Kıbrıslı Türkler için \"Τούρκοι\" demek onları Türkiye ile karıştırır. \"Τουρκοκύπριοι\" kullanın.", "Το «Τούρκοι» για τους Τουρκοκύπριους τους μπερδεύει με την Τουρκία. Χρησιμοποιήστε «Τουρκοκύπριοι»."], ["İki toplumun da kayıpları var. İki toplumlu Kayıp Şahıslar Komitesi bütün dosyalar üzerinde çalışır.", "Και οι δύο κοινότητες έχουν αγνοούμενους. Η δικοινοτική Διερευνητική Επιτροπή Αγνοουμένων εργάζεται για όλες τις περιπτώσεις."]];
+RULES.forEach((r,i)=>{r.w={en:r.l==='en'?r.why:r.we,tr:r.l==='tr'?r.why:XL[i][0],el:r.l==='el'?r.why:XL[i][1]}});
+GL.forEach((g,i)=>{g.w={en:g.note,tr:GX[i][0],el:GX[i][1]}});
+
+let st={l:'en',txt:{...SAMPLES},flags:[],mode:'',cur:-1,bal:null,ex:'en',hist:[]};
+
+const SAY={en:/\b(?:said|says|say|warned|warns|claimed|claims|told|stated|added|argued|accused)\b|according to/iu,
+tr:/söyle(?:di|miş|yor)|(?<!\p{L})de(?:di|miş)(?!\p{L})|belirtti|açıkladı|iddia etti|ileri sürdü|öne sürdü|ifade etti|uyardı|vurguladı|kaydetti|savundu|suçladı/iu,
+el:/δήλωσε|είπε|ανέφερε|τόνισε|υποστήριξε|προειδοποίησε|λέει|λένε|κατηγόρησε|σύμφωνα με/iu};
+function voice(t,s,e,l){const Q=/["“„«]([^"”»“„«\n]{1,600})["”»]/g;let m;while((m=Q.exec(t)))if(s>m.index&&e<m.index+m[0].length)return'quote';
+ let a=s;while(a>0&&!/[.!?;\n]/.test(t[a-1]))a--;let b=e;while(b<t.length&&!/[.!?;\n]/.test(t[b]))b++;return SAY[l].test(t.slice(a,b))?'reported':''}
+const VL={quote:{en:'In a direct quote',tr:'Doğrudan alıntı',el:'Ευθύς λόγος'},reported:{en:'In reported speech',tr:'Dolaylı aktarım',el:'Πλάγιος λόγος'}};
+const VN={quote:{en:"These are the speaker's words, so do not change the quote. Make clear who said it and, where you can, give the other side's response.",tr:'Sözler konuşana ait, alıntıyı değiştirmeyin. Kimin söylediğini açıkça belirtin, mümkünse karşı tarafın yanıtını da verin.',el:'Τα λόγια ανήκουν στον ομιλητή, μην αλλάζετε το παράθεμα. Δείξτε καθαρά ποιος το είπε και, αν γίνεται, δώστε και την απάντηση της άλλης πλευράς.'},
+reported:{en:"If these are the speaker's own words, put them in quotes and name the speaker, so readers do not take them as yours. If they are your words, the options below may help.",tr:'Sözler konuşana aitse, okur onları sizin sözünüz sanmasın diye tırnak içinde ve konuşanın adıyla verin. Sizin ifadenizse aşağıdaki seçenekler yardımcı olabilir.',el:'Αν είναι τα λόγια του ομιλητή, βάλτε τα σε εισαγωγικά με το όνομά του, ώστε οι αναγνώστες να μην τα θεωρήσουν δικά σας. Αν είναι δικά σας λόγια, οι επιλογές παρακάτω μπορεί να βοηθήσουν.'}};
+const VU={en:"This us-and-them wording is the speaker's. Reported without quotes and a name, readers may take it as the journalist's own view.",tr:'Bu biz ve onlar dili konuşana ait. Tırnak ve isim olmadan aktarılırsa okur bunu gazetecinin görüşü sanabilir.',el:'Αυτή η γλώσσα «εμείς και αυτοί» είναι του ομιλητή. Αν μεταφερθεί χωρίς εισαγωγικά και όνομα, ο αναγνώστης μπορεί να τη θεωρήσει άποψη του δημοσιογράφου.'};
+function scan(text,l){
+ const f=[];
+ RULES.filter(r=>r.l===l).forEach(r=>{for(const m of text.matchAll(r.re)){const sp=voice(text,m.index,m.index+m[0].length,l);f.push({s:m.index,e:m.index+m[0].length,c:r.c,why:r.why,w:r.w,gl:r.gl||'',sp,alts:sp==='quote'?[]:(typeof r.alts==='function'?r.alts(m[0]):r.alts),src:'Rule'})}});
+ GL.filter(g=>g.re).forEach(g=>{for(const m of text.matchAll(g.re))f.push({s:m.index,e:m.index+m[0].length,c:'place',why:g.note,w:g.w,gl:'',alts:[],src:'Shared glossary',g})});
+ return tidy(f);
+}
+function tidy(f){f.sort((a,b)=>a.s-b.s||(b.e-b.s)-(a.e-a.s));const o=[];let end=-1;for(const x of f){if(x.s>=end){o.push(x);end=x.e}}return o}
+
+function names(g){return `${g.en} · ${g.tr} · ${g.el}`}
+function render(){
+ $$('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===st.l));
+ const t=st.txt[st.l],checked=!!st.mode;
+ $('#txt').hidden=checked;$('#view').hidden=!checked;$('#edit').hidden=!checked;$('#undo').hidden=!(checked&&st.hist.length);
+ $('#lab').textContent=checked?'Tap or click a highlight to see why it was marked.':(t===SAMPLES[st.l]?'Sample draft, made up. Edit it or paste your own.':'Your draft');
+ $$('#ex button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.x===st.ex));
+ if($('#txt').value!==t)$('#txt').value=t;
+ if(!checked){$('#sum').innerHTML='';$('#bal').innerHTML='';$('#cards').innerHTML='<div class="empty">Press <b>Check my draft</b>. Marks appear in the text, and each one gets a card here with the reason and other options.</div>';return}
+ let h='',p=0;
+ st.flags.forEach((x,i)=>{h+=esc(t.slice(p,x.s))+`<mark tabindex="0" role="button" aria-label="${esc(t.slice(x.s,x.e))}: ${esc(CAT[x.c]||x.c)}" data-i="${i}" class="${x.c==='place'?'pl':''}${i===st.cur?' on':''}">${esc(t.slice(x.s,x.e))}</mark>`;p=x.e});
+ $('#view').innerHTML=h+esc(t.slice(p));
+ const n=st.flags.filter(x=>x.c!=='place').length,pl=st.flags.length-n;
+ $('#sum').innerHTML=`<div><strong>${n}</strong>${n===1?'word':'words'} to look at</div><div><strong>${pl}</strong>glossary ${pl===1?'term':'terms'}</div>`;
+ $('#bal').innerHTML=st.bal?`<div class="bal"><h3>Who is quoted?</h3><p>${esc(st.bal)}</p><p class="src">AI suggestion</p></div>`:'';
+ $('#cards').innerHTML=st.flags.length?st.flags.map((x,i)=>{
+  const w=t.slice(x.s,x.e);
+  const alts=x.alts.map((a,j)=>`<button type="button" data-a="${i}:${j}">${esc(a.t)}${a.en?` <small>(${esc(a.en)})</small>`:''}</button>`).join('');
+  const ask=x.c==='place'||x.c==='contested'?`<button type="button" data-ask="${i}">Ask a colleague</button>`:'';
+  return `<div class="card${x.c==='place'?' pl':''}${i===st.cur?' on':''}" data-c="${i}"><div class="k">${esc(CAT[x.c]||x.c)}</div><p><q>${esc(w)}</q>${x.gl?` <span class="gl">${esc(x.gl)}</span>`:''}</p>${x.g?`<p class="gl">${esc(names(x.g))}</p>`:''}${x.sp&&VL[x.sp]?`<p class="sp"><b>${esc(VL[x.sp][st.ex])}.</b> ${esc(VN[x.sp][st.ex])}</p>`:''}${(()=>{const y=x.c==='usthem'&&x.sp?(x.sp==='reported'?VU[st.ex]:''):((x.w&&x.w[st.ex])||x.why);return y?`<p>${esc(y)}</p>`:''})()}<div class="alts">${alts}${x.c!=='place'?`<button type="button" class="keep" data-k="${i}">Keep mine</button>`:''}${ask}</div><div class="ask" id="ask${i}" hidden></div><p class="src">${esc(x.src)}</p></div>`}).join(''):'<div class="empty">Nothing marked. The rules found no escalating words here. Subtle framing may still be there, which a future AI check will look for.</div>';
+}
+function save(){try{localStorage.setItem('pb-txt',JSON.stringify(st.txt))}catch(e){}}
+function check(){st.hist=[];st.txt[st.l]=$('#txt').value;st.flags=scan(st.txt[st.l],st.l);st.mode='rules';st.cur=-1;st.bal=null;$('#msg').textContent='Checked with the rules and the shared glossary in your browser. Nothing was sent anywhere.';save();render()}
+function focus(i,from){st.cur=i;$$('mark').forEach(m=>m.classList.toggle('on',+m.dataset.i===i));$$('.card').forEach(c=>c.classList.toggle('on',+c.dataset.c===i));
+ const el=from==='card'?$(`mark[data-i="${i}"]`):$(`.card[data-c="${i}"]`);el?.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
+function remember(){st.hist.push({t:st.txt[st.l],f:st.flags.slice()});if(st.hist.length>30)st.hist.shift()}
+function apply(i,j){remember();const x=st.flags[i],a=x.alts[j],t=st.txt[st.l];const d=a.t.length-(x.e-x.s);st.txt[st.l]=t.slice(0,x.s)+a.t+t.slice(x.e);
+ st.flags=st.flags.filter((_,k)=>k!==i).map(y=>y.s>x.s?{...y,s:y.s+d,e:y.e+d}:y);st.cur=-1;$('#msg').textContent=`You replaced “${t.slice(x.s,x.e)}” with “${a.t}”.`;save();render()}
+
+$$('.tabs button').forEach(b=>b.addEventListener('click',()=>{if(!st.mode)st.txt[st.l]=$('#txt').value;st.l=b.dataset.l;st.mode='';st.hist=[];st.flags=[];st.bal=null;$('#msg').textContent='';render()}));
+$('#txt').addEventListener('input',()=>{st.txt[st.l]=$('#txt').value;save()});
+$('#go').addEventListener('click',check);
+$('#undo').addEventListener('click',()=>{const s=st.hist.pop();if(!s)return;st.txt[st.l]=s.t;st.flags=s.f;st.cur=-1;$('#msg').textContent='Undone.';save();render()});
+$$('#ex button').forEach(b=>b.addEventListener('click',()=>{st.ex=b.dataset.x;if(!st.mode)check();else render();$('#msg').textContent='Explanations are now in '+b.textContent+'.'}));
+$('#edit').addEventListener('click',()=>{st.hist=[];st.mode='';st.flags=[];st.bal=null;$('#msg').textContent='';render();$('#txt').focus()});
+$('#reset').addEventListener('click',()=>{st.hist=[];st.txt[st.l]=SAMPLES[st.l];st.mode='';st.flags=[];st.bal=null;$('#msg').textContent='Sample draft loaded.';save();render()});
+function oldCopy(t){const a=document.createElement('textarea');a.value=t;a.setAttribute('readonly','');a.style.position='fixed';a.style.opacity='0';document.body.appendChild(a);a.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}a.remove();return ok}
+$('#copy').addEventListener('click',async()=>{const t=st.mode?st.txt[st.l]:$('#txt').value,m=$('#msg');let ok=false;try{if(navigator.clipboard){await Promise.race([navigator.clipboard.writeText(t),new Promise((_,r)=>setTimeout(()=>r(new Error('slow')),1500))]);ok=true}}catch(e){}if(!ok)ok=oldCopy(t);m.textContent=ok?'Text copied.':'Copy is not available here. Select the text and copy it.'});
+$('#view').addEventListener('click',e=>{const m=e.target.closest('mark');if(m)focus(+m.dataset.i,'mark')});
+$('#view').addEventListener('keydown',e=>{const m=e.target.closest('mark');if(m&&(e.key==='Enter'||e.key===' ')){e.preventDefault();focus(+m.dataset.i,'mark')}});
+$('#cards').addEventListener('click',e=>{const b=e.target.closest('button');const c=e.target.closest('.card');
+ if(b?.dataset.a){const[i,j]=b.dataset.a.split(':').map(Number);apply(i,j);return}
+ if(b?.dataset.k){const i=+b.dataset.k;remember();st.flags.splice(i,1);st.cur=-1;$('#msg').textContent='Kept as you wrote it.';render();return}
+ if(b?.dataset.ask){const i=+b.dataset.ask,box=$('#ask'+i);box.hidden=!box.hidden;if(!box.dataset.f){box.dataset.f=1;box.innerHTML=`<label class="note" for="aq${i}">Question for a journalist from the other community</label><textarea id="aq${i}"></textarea><div class="row"><button type="button" class="btn" data-send="${i}">Send question</button></div><p class="note" id="as${i}"></p>`}return}
+ if(b?.dataset.send){const i=+b.dataset.send;$('#as'+i).textContent='In the full tool this goes to a verified colleague from the other community. In this demo nothing is sent.';return}
+ if(c)focus(+c.dataset.c,'card')});
+
+// Glossary table
+function gtable(){const q=$('#gq').value.trim().toLocaleLowerCase();
+ $('#gt tbody').innerHTML=GL.filter(g=>!q||[g.en,g.tr,g.el,g.note].join(' ').toLocaleLowerCase().includes(q)).map(g=>`<tr><td class="t">${esc(g.en)}</td><td>${esc(g.tr)}</td><td>${esc(g.el)}</td><td>${esc(g.note)}</td></tr>`).join('')||'<tr><td colspan="4">No entry yet. In the full tool, journalists can propose one.</td></tr>'}
+$('#gq').addEventListener('input',gtable);
+
+function start(){try{const s=JSON.parse(localStorage.getItem('pb-txt')||'null');if(s&&typeof s==='object')for(const k of['en','tr','el'])if(typeof s[k]==='string')st.txt[k]=s[k]}catch(e){}
+ render();gtable()}
+start();
+}
+</script>
+</body>
+</html>
